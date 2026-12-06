@@ -30,7 +30,7 @@ const SECTIONS_KEPT = 50;
 const BARE_SYNTAX_WARNING = 'Make sure your files are version controlled or backed up before enabling bare syntax, ' +
   'otherwise existing content beneath text like "list:" could be overwritten';
 // Notes listing others, which a note being added, renamed or removed changes.
-const LISTS = /(?:<!--\s*|<\{\s*|^ {0,3})list:/m;
+const LISTS = /(?:<!--\s*|<\{\s*|^ {0,3})list:/im;
 // Raindown's directives, for completing their names. A project's own nodes in .raindown/ are added to them.
 // What "New component" makes, in the Components folder: a property for each value it shows, with its default.
 const STARTER_COMPONENT = '---\ntitle: Hello\n---\n\n**{title}**\n';
@@ -463,6 +463,7 @@ class RaindownPlugin extends Plugin {
       this.engine.fileChanged(file.path);
       this.componentChanged(file);
       this.blockSourceChanged(file);
+      if (file.extension === 'base') this.scheduleListsWriteBack(file);
       const editor = this.editorFor(file);
       if (!editor || !this.inFixedCell(editor)) this.scheduleWriteBack(file);
     }));
@@ -586,9 +587,10 @@ class RaindownPlugin extends Plugin {
     }
   }
 
-  // A note added, renamed or removed changes the lists in other notes, like list:, so they're written back.
+  // A note added, renamed or removed changes the lists in other notes, like list:, so they're written back, as does a
+  // base changing, which List: [[Books.base]] writes out.
   scheduleListsWriteBack(file) {
-    if (!this.settings.writeBack || file.extension !== 'md') return;
+    if (!this.settings.writeBack || !['md', 'base'].includes(file.extension)) return;
 
     clearTimeout(this.listsTimer);
     this.listsTimer = setTimeout(() => this.writeBackAll((markdown) => LISTS.test(markdown)), DELAY);
